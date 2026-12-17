@@ -1,216 +1,98 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="robots" content="noindex">
-<title>Weather Window</title>
-<link rel="icon" href="data:,">
-<!-- TV browsers can be years old: plain ES5, no grid, no flex gap, no clamp(). -->
-<style>
-* { box-sizing: border-box; margin: 0; padding: 0; }
-html { font-size: 1.04vw; background: #0b1a24; }
-body { color: #eef4f5; font-family: "Helvetica Neue", Roboto, Arial, sans-serif; background: #0b1a24; }
-#view { position: fixed; top: 0; right: 0; bottom: 0; left: 50%; background: #12303f center / cover no-repeat; }
-#credit { position: absolute; right: 4.8rem; bottom: 2.7rem; padding: .5rem .9rem; background: #0b1a24; font-size: 1.15rem; color: #c3d3d8; }
-#panel { position: relative; width: 50%; height: 100vh; padding: 2.9rem 3rem 2.7rem 4.8rem; display: flex; flex-direction: column; justify-content: space-between; }
-h1 { font-size: 4.6rem; line-height: 1; font-weight: 700; letter-spacing: -.02em; }
-#verdict { margin-top: 1.2rem; font-size: 1.75rem; line-height: 1.3; color: #ffd27a; min-height: 4.6rem; }
-table { width: 100%; border-collapse: collapse; font-size: 1.4rem; }
-th, td { text-align: left; padding: .52rem 0; border-top: 1px solid #2b4655; font-weight: 400; vertical-align: top; }
-th { color: #a9bec6; width: 38%; }
-.ok { color: #8fe0b0; } .bad { color: #ff9d8a; } .wait { color: #a9bec6; }
-button { font: inherit; font-size: 1.5rem; font-weight: 700; color: #0b1a24; background: #ffd27a; border: 0; border-radius: .4rem; padding: .8rem 1.6rem; cursor: pointer; }
-button:focus { outline: .3rem solid #fff; outline-offset: .25rem; }
-#foot { margin-top: .8rem; font-size: 1.15rem; line-height: 1.35; color: #a9bec6; }
-@media (max-aspect-ratio: 1/1) {
-  html { font-size: 11px; }
-  #view { position: relative; left: 0; height: 30vh; }
-  #panel { width: 100%; height: auto; padding: 2.4rem 1.8rem; }
-  #credit { right: 1.8rem; bottom: 1rem; }
-  table { margin: 2rem 0; }
-}
-</style>
+  <link rel="stylesheet" href="cesium/Widgets/widgets.css">
+  <script src="cesium/Cesium.js"></script>
+
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Weather Window</title>
+  <link rel="icon" href="data:,">
+  <script type="module" crossorigin src="./assets/index-B5xP4Njj.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-B6V77p2d.css">
 </head>
 <body>
-<div id="view"><div id="credit">Loading satellite image</div></div>
-<main id="panel">
-  <div>
-    <h1>Weather Window</h1>
-    <p id="verdict" aria-live="polite">Checking this screen. This takes a few seconds.</p>
+  <div id="globe"></div>
+  <div id="cesium-credits" hidden></div>
+  <div id="places"></div>
+  <div id="ring-text" class="pin ring-text"></div>
+  <div id="marker" class="pin"><i class="pulse"></i><i class="dot"></i><span id="marker-name"></span></div>
+
+  <main id="hud">
+    <section class="top">
+      <div>
+        <div id="clock" class="clock"></div>
+        <div id="date" class="date"></div>
+        <div id="alert" class="alert" hidden></div>
+      </div>
+      <div class="right">
+        <div id="replay" class="replay" hidden></div>
+        <button id="indicator" class="indicator" data-run="sources"></button>
+        <div id="note" class="note"></div>
+        <div id="fc-legend" class="fc-legend" hidden>
+          <div id="fc-period" class="fc-period"></div>
+          <div id="fc-bar" class="fc-bar"></div>
+          <div id="fc-ticks" class="fc-ticks"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="bottom">
+      <div id="card" class="card">
+        <div id="home-name" class="home-name"></div>
+        <div id="now" class="now"><span id="temp" class="temp"></span><span id="cond" class="cond"></span></div>
+        <div id="headline" class="headline"></div>
+        <div id="detail" class="detail"></div>
+        <div id="hours" class="hours"></div>
+        <div id="now-tag" class="tag"></div>
+      </div>
+
+      <div id="strip" class="strip" hidden>
+        <div class="strip-head">
+          <button id="play" class="play" data-key="play"></button>
+          <span id="frame-kind" class="frame-kind"></span>
+          <span id="frame-time" class="frame-time"></span>
+          <span id="frame-rel" class="frame-rel"></span>
+          <span id="legend" class="legend" aria-label="Map colours"><i class="trace"></i>Trace<i class="light"></i>Light<i class="moderate"></i>Moderate<i class="heavy"></i>Heavy</span>
+        </div>
+        <div id="track" class="track"></div>
+        <div id="track-labels" class="track-labels"></div>
+      </div>
+
+      <div class="foot">
+        <div id="hints" class="hints"></div>
+        <div class="credit">Not for safety decisions. Follow official alerts.</div>
+      </div>
+    </section>
+
+    <div id="toast" class="toast" role="status" hidden></div>
+  </main>
+
+  <div id="menu" class="sheet" hidden>
+    <h2>Weather Window</h2>
+    <ul id="menu-items" class="menu-items"></ul>
   </div>
-  <table>
-    <tr><th>Screen</th><td id="screen"></td></tr>
-    <tr><th>Browser</th><td id="browser"></td></tr>
-    <tr><th>3D graphics</th><td id="gl" class="wait">Checking</td></tr>
-    <tr><th>3D speed</th><td id="fps" class="wait">Checking</td></tr>
-    <tr><th>Browser features</th><td id="js" class="wait">Checking</td></tr>
-    <tr><th>Saves settings</th><td id="store" class="wait">Checking</td></tr>
-    <tr><th>Satellite images</th><td id="gibs" class="wait">Checking</td></tr>
-    <tr><th>Weather</th><td id="meteo" class="wait">Checking</td></tr>
-    <tr><th>US alerts</th><td id="nws" class="wait">Checking</td></tr>
-    <tr><th>Remote</th><td id="keys" class="wait">Press the arrows and OK</td></tr>
-  </table>
-  <div>
-    <button id="full" autofocus>Full screen</button>
-    <p id="foot">Preview 1. Weather tests use a fixed point in New York, not your location.</p>
+
+  <div id="sources" class="sheet wide" hidden>
+    <h2>Data on screen</h2>
+    <ul id="status" class="status"></ul>
+    <p class="sheet-sub">Sources: NASA GIBS, NOAA GOES, JMA Himawari, NASA Blue Marble and Black Marble. Radar: NOAA NEXRAD and HRRR through the Iowa Environmental Mesonet. Conditions and air quality: Open-Meteo, CC BY 4.0, and CAMS. Close-up map: USGS. City names: Natural Earth. Alerts and forecast maps: US National Weather Service (NDFD). Place search: OpenStreetMap through Photon.</p>
+    <p class="sheet-sub">To get weather and alerts, your chosen place is sent to Open-Meteo, the Weather Service and Iowa State. It is saved only on this device.</p>
   </div>
-</main>
-<script>
-(function () {
-  function $(id) { return document.getElementById(id); }
-  var results = {}, need = ['gl', 'fps', 'js', 'store', 'gibs', 'meteo', 'nws'];
-  function set(id, ok, text) {
-    if (results[id] !== undefined) return;
-    results[id] = ok;
-    $(id).className = ok ? 'ok' : 'bad';
-    $(id).textContent = text;
-    for (var i = 0; i < need.length; i++) if (results[need[i]] === undefined) return;
-    var v;
-    if (!results.gl) v = 'The page works here, but this browser can\u2019t show the 3D globe.';
-    else if (!results.gibs || !results.meteo) v = 'The page works here, but a data feed didn\u2019t answer.';
-    else if (!results.fps) v = 'The page works here. 3D is slow, so the globe will need a lighter version.';
-    else if (!results.js) v = 'The page works here. The globe will need a version for older browsers.';
-    else if (!results.nws || !results.store) v = 'The globe should run here, with one feature missing (see below).';
-    else v = 'Everything passed. This screen should run the globe.';
-    $('verdict').textContent = v;
-  }
 
-  function screenInfo() {
-    $('screen').textContent = window.innerWidth + ' \u00d7 ' + window.innerHeight +
-      ', pixel ratio ' + Math.round((window.devicePixelRatio || 1) * 100) / 100;
-  }
-  screenInfo();
-  window.addEventListener('resize', screenInfo);
+  <div id="picker" class="sheet" hidden>
+    <h2>Choose a home to watch</h2>
+    <p class="sheet-sub">The marker is a point on the map, not a camera or a sensor.</p>
+    <input id="picker-input" class="picker-input" type="text" autocomplete="off" spellcheck="false" placeholder="City, neighbourhood or landmark" aria-label="Search for a place">
+    <ul id="picker-results" class="menu-items"></ul>
+  </div>
 
-  var ua = navigator.userAgent;
-  var engine = /(Chrome|Firefox)\/(\d+)/.exec(ua) || /(Version)\/(\d+)/.exec(ua);
-  var maker = /Tizen[ \/]?[\d.]*/.exec(ua) || /Web0S|webOS/.exec(ua) || /Android TV|GoogleTV|BRAVIA|AFT\w+|Roku|Hisense|VIDAA/i.exec(ua);
-  $('browser').textContent = (maker ? maker[0] + ', ' : '') +
-    (engine ? engine[1].replace('Version', 'Safari') + ' ' + engine[2] : ua.slice(0, 60));
-
-  // 3D: what is available, then a 3 second full HD drawing test.
-  (function () {
-    var c = document.createElement('canvas'), gl = null, two = false;
-    c.width = 1920; c.height = 1080;
-    try { gl = c.getContext('webgl2'); two = !!gl; if (!gl) gl = c.getContext('webgl'); } catch (e) {}
-    if (!gl) { set('gl', false, 'Not available'); set('fps', false, 'Not tested'); return; }
-    var max = gl.getParameter(gl.MAX_TEXTURE_SIZE);
-    set('gl', max >= 4096, 'WebGL ' + (two ? 2 : 1) + ', textures to ' + max);
-    function shader(type, src) { var s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s); gl.attachShader(p, s); }
-    var p = gl.createProgram();
-    shader(gl.VERTEX_SHADER, 'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}');
-    shader(gl.FRAGMENT_SHADER, 'precision mediump float;uniform float t;void main(){vec2 q=gl_FragCoord.xy/540.;float s=0.;for(int i=0;i<12;i++){s+=sin(q.x*float(i)+t)*cos(q.y*float(i)-t);}gl_FragColor=vec4(vec3(s*.1),1.);}');
-    gl.linkProgram(p);
-    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) { set('fps', false, 'Drawing test failed'); return; }
-    gl.useProgram(p);
-    gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
-    gl.enableVertexAttribArray(0); gl.bindAttribLocation(p, 0, 'a');
-    var loc = gl.getAttribLocation(p, 'a'), u = gl.getUniformLocation(p, 't'), px = new Uint8Array(4), n = 0, t0 = 0;
-    gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
-    function frame(now) {
-      if (!t0) t0 = now;
-      var dt = now - t0;
-      if (dt >= 3000) { var f = Math.round(n * 1000 / dt); set('fps', f >= 24, f + ' frames a second'); return; }
-      gl.uniform1f(u, dt / 1000); gl.drawArrays(gl.TRIANGLES, 0, 3);
-      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); // wait for the GPU
-      n++; requestAnimationFrame(frame);
-    }
-    requestAnimationFrame(frame);
-  })();
-
-  // What the current globe code relies on.
-  (function () {
-    var miss = [];
-    try { new Function('var a={};a.b?.c;return a.d ?? 1')(); } catch (e) { miss.push('modern JavaScript'); }
-    if (!('noModule' in document.createElement('script'))) miss.push('modules');
-    if (!window.createImageBitmap) miss.push('createImageBitmap');
-    if (!window.OffscreenCanvas) miss.push('OffscreenCanvas');
-    if (!window.AbortSignal || !AbortSignal.timeout) miss.push('AbortSignal.timeout');
-    set('js', !miss.length, miss.length ? 'Missing: ' + miss.join(', ') : 'All present');
-  })();
-
-  try {
-    localStorage.setItem('ww.test', '1');
-    set('store', localStorage.getItem('ww.test') === '1', 'Yes');
-    localStorage.removeItem('ww.test');
-  } catch (e) { set('store', false, 'No'); }
-
-  function getJson(id, url, read) {
-    var x = new XMLHttpRequest();
-    x.open('GET', url); x.timeout = 15000;
-    x.onload = function () {
-      var text;
-      try { text = x.status === 200 && read(JSON.parse(x.responseText)); } catch (e) {}
-      set(id, !!text, text || 'Error ' + x.status);
-    };
-    x.onerror = function () { set(id, false, 'No connection'); };
-    x.ontimeout = function () { set(id, false, 'Timed out'); };
-    x.send();
-  }
-  getJson('meteo', 'https://api.open-meteo.com/v1/forecast?latitude=40.71&longitude=-74.01&current=temperature_2m&temperature_unit=fahrenheit',
-    function (j) { return 'Connected, New York ' + Math.round(j.current.temperature_2m) + '\u00b0F'; });
-  getJson('nws', 'https://api.weather.gov/alerts/active?point=40.71,-74.01',
-    function (j) { return j.features && 'Connected, ' + j.features.length + ' active in New York'; });
-
-  // NASA can list a frame before its picture is filled in, so look at the
-  // pixels and step back ten minutes at a time until one is complete.
-  var STEP = 600000, tries = 0, when = Math.floor((new Date().getTime() - 40 * 60000) / STEP) * STEP;
-  function noImage() { set('gibs', false, 'No usable image'); $('credit').textContent = 'Satellite image unavailable'; }
-  function complete(img) {
-    var c = document.createElement('canvas'), g = c.getContext('2d'), n = 0, d, i;
-    c.width = 48; c.height = 54;
-    g.drawImage(img, 0, 0, 48, 54);
-    d = g.getImageData(0, 0, 48, 54).data;
-    for (i = 0; i < d.length; i += 4) {
-      var sum = d[i] + d[i + 1] + d[i + 2];
-      if (sum < 12 || sum > 756) n++;
-    }
-    return n / (d.length / 4) < 0.25;
-  }
-  function tryFrame() {
-    if (tries++ >= 8) { noImage(); return; }
-    var at = new Date(when), img = new Image(), done = false;
-    when -= STEP;
-    var src = 'https://gibs.earthdata.nasa.gov/wms/epsg4326/best/wms.cgi?SERVICE=WMS&REQUEST=GetMap&VERSION=1.1.1&LAYERS=GOES-East_ABI_GeoColor&STYLES=&SRS=EPSG:4326&BBOX=-110,0,-50,67.5&WIDTH=960&HEIGHT=1080&FORMAT=image/jpeg&TIME=' + at.toISOString().slice(0, 19) + 'Z';
-    function next() { if (!done) { done = true; clearTimeout(slow); tryFrame(); } }
-    var slow = setTimeout(next, 15000);
-    img.crossOrigin = 'anonymous';
-    img.onerror = next;
-    img.onload = function () {
-      if (done) return;
-      var good = false;
-      try { good = complete(img); } catch (e) {}
-      if (!good) { next(); return; }
-      done = true; clearTimeout(slow);
-      $('view').style.backgroundImage = 'url("' + img.src + '")';
-      var h = at.getHours(), m = at.getMinutes();
-      var clock = (h % 12 || 12) + ':' + (m < 10 ? '0' : '') + m + (h < 12 ? ' AM' : ' PM');
-      $('credit').textContent = 'Satellite image from ' + clock + ', NASA GIBS / NOAA';
-      set('gibs', true, 'Connected, image from ' + clock);
-    };
-    img.src = src;
-  }
-  tryFrame();
-
-  var pressed = [];
-  document.addEventListener('keydown', function (e) {
-    pressed.push((e.key || 'key') + ' ' + e.keyCode);
-    pressed = pressed.slice(-4);
-    $('keys').className = 'ok';
-    $('keys').textContent = pressed.join(', ');
-  });
-
-  var root = document.documentElement;
-  var go = root.requestFullscreen || root.webkitRequestFullscreen;
-  if (!go) $('full').style.display = 'none';
-  else $('full').onclick = function () {
-    if (document.fullscreenElement || document.webkitFullscreenElement) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
-    else { var r = go.call(root); if (r && r.catch) r.catch(function () {}); }
-  };
-  $('full').focus();
-})();
-</script>
+  <div id="fail" class="sheet" hidden>
+    <h2>The globe did not start</h2>
+    <p class="sheet-sub">This browser may be too old for 3D maps. The <a href="test/">screen test</a> shows what is missing.</p>
+  </div>
+  <!-- Plain ES5, so it still runs where the app cannot. -->
+  <script>setTimeout(function () { if (!window.__ww) document.getElementById('fail').removeAttribute('hidden'); }, 20000);</script>
 </body>
 </html>
